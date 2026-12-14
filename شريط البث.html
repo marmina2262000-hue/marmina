@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شريط أخبار مارمينا بالنخيلة</title>
+<meta name="claude:search" content="لوحة تحكم لعمل شريط أخبار للبث المباشر لكنيسة الشهيد العظيم مارمينا العجايبي بالنخيلة. تجهز برامج مثل القداس ورفع البخور بالتاريخ القبطي والميلادي والأعياد، وتعاين الشريط وتحمله كملف يضاف في OBS.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Reem+Kufi:wght@600;700&display=swap">
+<style>
+/* شريط رأس، تبويبات، قائمة البرامج بجانب المحرر، والمعاينة مثبتة فوقه */
+:root{--bg:#170a0d;--panel:#231015;--field:#2f171d;--line:#4a2830;--gold:#d8ae52;--ink:#f6ecdd;--mute:#b79c95;--red:#ff8a80;--on:#6fd79a;
+--head:'Reem Kufi','Tajawal',sans-serif;--body:'Tajawal',system-ui,sans-serif;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:500 14px/1.6 var(--body)}
+#app{direction:rtl;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1200px;margin:auto}
+*{box-sizing:border-box}
+h1,h2{font-family:var(--head);color:var(--gold);margin:0;line-height:1.4}
+h1{font-size:24px}h2{font-size:16px;margin-bottom:10px}
+header{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--gold);padding-bottom:10px}
+header .x{font-size:34px;color:var(--gold)}header p{margin:0;color:var(--mute)}
+#today{margin-inline-start:auto;text-align:left;color:var(--mute);font-size:12px}
+#today b{display:block;color:var(--ink);font-size:15px}
+nav{display:flex;gap:4px;margin:10px 0 14px;flex-wrap:wrap}
+button,.filebtn{font:700 13px var(--body);background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 13px;cursor:pointer}
+button:hover,.filebtn:hover{border-color:var(--gold)}
+button.on,button.main{background:var(--gold);border-color:var(--gold);color:#1d0d06}
+button.danger{color:var(--red)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.cols{display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;align-items:start}
+.list{display:flex;flex-direction:column;gap:6px}
+.list button{text-align:right;display:flex;justify-content:space-between;gap:8px}
+.list small{color:var(--on)}.list button.on small{color:#1d0d06}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px;min-width:0}
+.pv{position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.screen{direction:ltr;overflow:hidden;border-radius:6px;background:repeating-conic-gradient(#33262a 0 25%,#241a1d 0 50%) 0 0/16px 16px;position:relative}
+.screen iframe{border:0;width:1280px;transform-origin:0 0;display:block;position:absolute;top:0;left:0;color-scheme:normal}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--gold);min-width:0}
+label.ck{flex-direction:row;align-items:center;gap:7px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 10px;cursor:pointer}
+input,select,textarea{font:500 13px var(--body);background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+input[type=checkbox]{width:auto;accent-color:var(--gold)}input[type=color]{height:36px;padding:3px}
+.hint{color:var(--mute);font-size:12px;margin:8px 0 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:520px}
+th{font-size:12px;color:var(--gold);text-align:right;padding:4px}td{padding:4px;border-top:1px solid var(--line)}
+.thumb{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid var(--gold);vertical-align:middle}
+.filebtn input{display:none}.filebtn{display:inline-block;color:var(--ink)}
+#toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:#1d0d06;border-radius:20px;padding:8px 18px;font-weight:700;z-index:20;direction:rtl;max-width:90vw}
+@media(max-width:720px){.cols{grid-template-columns:minmax(0,1fr)}.pv{position:static}#today{display:none}}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div id="app">
+<header><span class="x">✠</span><div><h1>لوحة تحكم الشرائط</h1><p id="hname"></p></div><div id="today"></div></header>
+<nav id="nav"></nav>
+<main id="main"></main>
+</div>
+<div id="toast" hidden></div>
+<script>
+"use strict";
+/* التقويم — الدالة دي بتتنسخ كمان جوه ملف الشريط */
+function makeCal(){
+  const CM=["توت","بابه","هاتور","كيهك","طوبه","أمشير","برمهات","برموده","بشنس","بؤونه","أبيب","مسرى","النسيء"];
+  const GM=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  const DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  const AR=s=>String(s).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+  const num=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
+  const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+  const newYear=y=>new Date(y,8,((y+1)%4===0)?12:11);
+  function coptic(d){
+    let y=d.getFullYear(); if(num(d)<num(newYear(y)))y--;
+    const n=num(d)-num(newYear(y));
+    return {d:n%30+1,m:Math.floor(n/30),y:y-283};
+  }
+  function easter(y){
+    const a=y%4,b=y%7,c=y%19,d=(19*c+15)%30,e=(2*a+4*b-d+34)%7,t=d+e+114;
+    return new Date(y,Math.floor(t/31)-1,t%31+1+13,12);
+  }
+  /* الأصوام والأعياد المتغيرة المحسوبة من عيد القيامة */
+  function season(date){
+    const o=num(date)-num(easter(date.getFullYear()));
+    const one={'-69':'صوم يونان','-68':'صوم يونان','-67':'صوم يونان','-66':'فصح يونان','-56':'أحد الرفاع','-49':'أحد الكنوز','-42':'أحد التجربة','-35':'أحد الابن الضال','-28':'أحد السامرية','-21':'أحد المخلع','-14':'أحد التناصير','-9':'جمعة ختام الصوم','-8':'سبت لعازر','-7':'أحد الشعانين','-3':'خميس العهد','-2':'الجمعة العظيمة','-1':'سبت النور','0':'عيد القيامة المجيد','7':'أحد توما','39':'عيد الصعود المجيد','49':'عيد العنصرة'};
+    if(one[o]!==undefined)return one[o];
+    if(o>=-55&&o<-9)return 'الصوم الكبير';
+    if(o>=-6&&o<0)return 'أسبوع الآلام';
+    if(o>0&&o<49)return 'الخماسين المقدسة';
+    const c=coptic(date);
+    const gm=date.getMonth();
+    if(o>49&&gm<7&&(c.m<10||(c.m===10&&c.d<5)))return 'صوم الرسل';
+    if(c.m===11&&c.d<=15)return 'صوم السيدة العذراء';
+    if((gm===10&&date.getDate()>=25)||gm===11||(gm===0&&date.getDate()<7))return 'صوم الميلاد';
+    return '';
+  }
+  return {CM,GM,DAYS,AR,num,iso,add,coptic,easter,season,
+    fC:d=>{const c=coptic(d);return AR(c.d)+' '+CM[c.m]+' '+AR(c.y)+' ش'},
+    fG:d=>AR(d.getDate())+' '+GM[d.getMonth()]+' '+AR(d.getFullYear())+' م'};
+}
+/* الشريط نفسه — بيشتغل لوحده جوه الملف المحمّل */
+function ticker(C,K){
+  const P=C.p,D=P.d,$=id=>document.getElementById(id);
+  const inPeriod=t=>P.periods.find(s=>s.from&&s.to&&t>=s.from&&t<=s.to);
+  function content(now){
+    const pm=now.getHours()>=12, ref=(P.ampm&&pm&&P.vespersNext)?K.add(now,1):now;
+    const per=inPeriod(K.iso(ref)), c=K.coptic(ref);
+    const fx=C.feasts.find(f=>f.cal==='c'?(f.m===c.m&&f.d===c.d):(f.m===ref.getMonth()&&f.d===ref.getDate()));
+    let main=P.custom.trim();
+    if(!main){
+      main=(P.prefix?P.prefix+' ':'')+(P.ampm?(pm?'عشية ':'باكر '):'')+K.DAYS[ref.getDay()];
+    }
+    const extra=[];
+    if(P.feast){ if(fx)extra.push(fx.name); }
+    if(per&&per.name)extra.push(per.name);
+    else if(P.season&&K.season(ref))extra.push(K.season(ref));
+    const parts=[main,...extra,C.church];
+    if(P.coptic)parts.push(P.fixedC||K.fC(now));
+    if(P.greg)parts.push(P.fixedG||K.fG(now));
+    return {text:parts.filter(Boolean).join(' — '),img:(per&&per.img)||(P.feast&&fx&&fx.img)||P.img||C.img};
+  }
+  const bar=$('bar'),view=$('view'),track=$('track');
+  let last='';
+  function half(info){
+    const h=document.createElement('div');h.className='half';
+    const item=()=>{
+      const s=document.createElement('span');s.className='item';
+      const t=document.createElement('span');t.textContent=info.text;s.appendChild(t);
+      const x=document.createElement('i');x.textContent=P.sep||C.sep;s.appendChild(x);
+      if(info.img){const i=new Image();i.src=info.img;i.alt='';s.appendChild(i);const y=x.cloneNode(true);s.appendChild(y);}
+      return s;
+    };
+    track.appendChild(h);h.appendChild(item());
+    while(h.offsetWidth<view.clientWidth)h.appendChild(item());
+    return h;
+  }
+  function draw(force){
+    const info=content(new Date()),key=info.text+'|'+info.img;
+    if(key===last&&!force)return;last=key;
+    track.style.animation='none';track.textContent='';
+    const h=half(info);track.appendChild(h.cloneNode(true));
+    const run=()=>{track.style.animation='';track.style.animationDuration=(h.offsetWidth/(P.speed||C.speed))+'s'};
+    Promise.all([...track.querySelectorAll('img')].map(i=>i.decode().catch(()=>i.remove()))).then(()=>{
+      if(!h.isConnected)return;track.replaceChild(h.cloneNode(true),track.lastChild);run();
+    });
+  }
+  function clock(){
+    const d=new Date();
+    if($('ct')){$('ct').textContent=K.AR((d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0'));$('ca').textContent=d.getHours()>=12?'م':'ص';}
+  }
+  clock();setInterval(()=>{clock();draw()},1000);
+  draw();
+  if(document.fonts)document.fonts.ready.then(()=>draw(true));
+  addEventListener('resize',()=>draw(true));
+}
+function tickerHTML(p){
+  const d=p.d,esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const church=p.churchMode==='none'?'':p.churchMode==='short'?(S.G.short||S.G.church):S.G.church;
+  const cfg=JSON.stringify({p,church,sep:S.G.sep,speed:S.G.speed,img:S.G.img,feasts:S.feasts}).replace(/</g,'\\u003c');
+  const f=+d.font||28,h=+d.height||78;
+  const clock=d.clock==='none'?'':'<div class="clock" style="order:'+(d.clock==='left'?3:0)+'"><b id="ct"></b><span id="ca"></span></div>';
+  const css=`*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:${d.screen==='green'?'#00b140':'transparent'};font-family:'Tajawal',sans-serif}
+body{display:flex;flex-direction:column;justify-content:flex-end;padding:8px;direction:rtl}
+.wrap{position:relative}
+#bar{display:flex;height:${h}px;background:linear-gradient(90deg,${d.c2},${d.c1});border:${+d.border}px solid ${d.accent};border-radius:${+d.radius}px;overflow:hidden;${d.glow?'box-shadow:0 0 18px '+d.accent+'66':''}}
+.clock{display:flex;align-items:center;gap:6px;justify-content:center;min-width:150px;padding:0 14px;color:${d.accent};border-inline:2px solid ${d.accent}}
+.clock b{font-size:${Math.round(f*1.05)}px;direction:ltr}.clock span{color:${d.text};font-size:${Math.round(f*.6)}px}
+#view{flex:1;order:1;min-width:0;overflow:hidden;direction:ltr;display:flex;align-items:center}
+#track{display:flex;width:max-content;flex-shrink:0;animation:mv 30s linear infinite}
+@keyframes mv{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+.half,.item{display:flex;align-items:center;flex-shrink:0;white-space:nowrap}
+.half{flex-direction:row-reverse}.item{direction:rtl;color:${d.text};font-size:${f}px;font-weight:700}
+.item i{font-style:normal;color:${d.accent};margin:0 20px}
+.item img{width:${Math.round(f*1.7)}px;height:${Math.round(f*1.7)}px;border-radius:50%;object-fit:cover;border:2px solid ${d.accent}}
+.badge{position:absolute;bottom:100%;right:18px;background:${d.accent};color:#1d0d06;font-weight:800;font-size:${Math.round(f*.55)}px;padding:1px 14px;border-radius:8px 8px 0 0}`;
+  return '<!doctype html><html lang="ar"><head><meta charset="UTF-8"><title>'+esc(p.name)+'</title>'
+   +'<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@700;800&display=swap" rel="stylesheet"><style>'+css+'</style></head><body><div class="wrap">'
+   +(d.showBadge&&p.badge?'<div class="badge">'+esc(p.badge)+'</div>':'')
+   +'<div id="bar">'+clock+'<div id="view"><div id="track"></div></div></div></div>'
+   +'<scr'+'ipt>('+ticker.toString()+')('+cfg+',('+makeCal.toString()+')())</scr'+'ipt></body></html>';
+}
+
+/* ───── البيانات ───── */
+const K=makeCal(),KEY='mina-nakhila-ticker-v1';
+const THEMES=[
+ ['استشهادي','#5a0f1c','#2a060d','#e0b554','#fff6e6'],
+ ['ذهبي كنسي','#10294a','#081427','#caa74a','#f5f1e6'],
+ ['صيامي','#2c0d45','#140621','#c9a0e8','#f3e8ff'],
+ ['قيامة','#fbf3df','#f1e2b8','#9b1c22','#2b1608'],
+ ['بصخة','#161616','#000000','#9a9a9a','#f2f2f2'],
+ ['زيتوني','#0f3a22','#06190e','#d8c16a','#eefaf0']];
+const design=t=>({c1:t[1],c2:t[2],accent:t[3],text:t[4],height:78,font:28,border:3,radius:12,clock:'right',showBadge:true,glow:true,screen:'transparent'});
+const prog=(o)=>Object.assign({id:Date.now()+Math.random().toString(36).slice(2,7),name:'برنامج جديد',badge:'مباشر',prefix:'',custom:'',churchMode:'full',speed:85,sep:'✠',img:'',ampm:false,vespersNext:true,coptic:true,greg:true,feast:true,season:true,fixedC:'',fixedG:'',days:[0,1,2,3,4,5,6],mode:'always',from:'',to:'',periods:[],d:design(THEMES[0])},o);
+const F=(cal,m,d,name)=>({cal,m,d,name,img:''});
+const DEF=()=>({
+ G:{church:'كنيسة الشهيد العظيم مارمينا العجايبي بالنخيلة',short:'مارمينا بالنخيلة',speed:85,sep:'✠',img:''},
+ programs:[
+  prog({id:'qodas',name:'القداس الإلهي',badge:'قداس',prefix:'قداس'}),
+  prog({id:'bokhour',name:'رفع بخور',badge:'رفع بخور',prefix:'رفع بخور',ampm:true,d:design(THEMES[1])}),
+  prog({id:'eid',name:'عيد مارمينا',badge:'عيد',custom:'احتفالات عيد الشهيد العظيم مارمينا العجايبي',d:design(THEMES[0])})],
+ feasts:[F('c',2,15,'عيد استشهاد مارمينا العجايبي'),F('c',9,15,'تذكار تكريس كنيسة مارمينا بمريوط'),F('g',0,7,'عيد الميلاد المجيد'),F('c',4,11,'عيد الغطاس المجيد'),F('c',5,8,'عيد دخول السيد المسيح الهيكل'),F('c',6,29,'عيد البشارة المجيد'),F('c',8,24,'عيد دخول السيد المسيح أرض مصر'),F('c',10,5,'عيد الرسل'),F('c',11,13,'عيد التجلي المجيد'),F('c',11,16,'عيد صعود جسد العذراء'),F('c',0,1,'عيد النيروز'),F('c',0,17,'عيد الصليب المجيد')]
+});
+let S=DEF(),saved=true;
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.programs&&x.programs.length)S=x}catch(e){}
+let tab='programs',cur=S.programs[0].id;
+const P=()=>S.programs.find(p=>p.id===cur)||S.programs[0];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500)}
+let st;function save(){clearTimeout(st);st=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(saved){saved=false;toast('المتصفح مش قادر يحفظ. نزّل نسخة احتياطية من الإعدادات.')}}preview()},350)}
+const activeNow=p=>{const t=new Date(),i=K.iso(t);return p.days.includes(t.getDay())&&(p.mode==='always'||((!p.from||i>=p.from)&&(!p.to||i<=p.to)))};
+
+/* ───── الواجهة ───── */
+const inp=(k,label,val,type='text',extra='')=>`<label>${label}<input type="${type}" data-k="${k}" value="${esc(val)}" ${extra}></label>`;
+const ck=(k,label,v)=>`<label class="ck"><input type="checkbox" data-k="${k}" ${v?'checked':''}>${label}</label>`;
+const sel=(k,label,v,opts)=>`<label>${label}<select data-k="${k}">${opts.map(o=>`<option value="${o[0]}" ${String(o[0])===String(v)?'selected':''}>${o[1]}</option>`).join('')}</select></label>`;
+const pic=(k,v)=>`<span class="row">${v?`<img class="thumb" src="${esc(v)}" alt="الصورة">`:''}<label class="filebtn">اختيار صورة<input type="file" accept="image/*" data-img="${k}"></label>${v?`<button data-act="noimg" data-v="${k}">إزالة</button>`:''}</span>`;
+
+function render(){
+  $('#hname').textContent=S.G.church;
+  $('#nav').innerHTML=[['programs','البرامج'],['settings','الإعدادات العامة'],['feasts','الأعياد']].map(t=>`<button class="${tab===t[0]?'on':''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('');
+  const m=$('#main');
+  if(tab==='programs'){
+    const p=P();cur=p.id;
+    m.innerHTML=`<div class="cols"><aside class="list">${S.programs.map(x=>`<button class="${x.id===cur?'on':''}" data-act="open" data-v="${x.id}"><span>${esc(x.name)}</span>${activeNow(x)?'<small>● اليوم</small>':''}</button>`).join('')}
+<button data-act="add">+ برنامج جديد</button></aside>
+<div style="min-width:0">
+<section class="pv"><div class="screen" id="screen"><iframe id="fr" title="معاينة الشريط" scrolling="no"></iframe></div>
+<div class="row" style="margin-top:10px"><button class="main" data-act="dl">تحميل هذا الشريط</button><button data-act="dlall">تحميل الكل</button><button data-act="dup">نسخ البرنامج</button><button class="danger" data-act="del">حذف</button></div></section>
+<section><h2>النص</h2><div class="grid">${inp('name','اسم البرنامج',p.name)}${inp('prefix','البادئة',p.prefix,'text','placeholder="قداس"')}${inp('badge','الكلمة فوق الشريط',p.badge)}
+${sel('churchMode','اسم الكنيسة',p.churchMode,[['full','الاسم الكامل'],['short','الاسم المختصر'],['none','لا يظهر']])}</div>
+<label style="margin-top:10px">نص مخصص (يحل محل البادئة واسم اليوم)<textarea data-k="custom" rows="2">${esc(p.custom)}</textarea></label>
+<div class="grid" style="margin-top:10px">${ck('coptic','التاريخ القبطي',p.coptic)}${ck('greg','التاريخ الميلادي',p.greg)}${ck('feast','أسماء الأعياد',p.feast)}${ck('season','الأصوام والمناسبات',p.season)}${ck('ampm','باكر / عشية',p.ampm)}${ck('vespersNext','العشية باسم اليوم التالي',p.vespersNext)}</div>
+<div class="grid" style="margin-top:10px">${inp('fixedC','تاريخ قبطي ثابت (اختياري)',p.fixedC)}${inp('fixedG','تاريخ ميلادي ثابت (اختياري)',p.fixedG)}${inp('speed','السرعة',p.speed,'number','min="20" max="400"')}${inp('sep','الفاصل',p.sep)}</div></section>
+<section><h2>الشكل</h2><div class="row">${THEMES.map((t,i)=>`<button data-act="theme" data-v="${i}" style="background:${t[1]};color:${t[4]};border:2px solid ${t[3]}">${t[0]}</button>`).join('')}</div>
+<div class="grid" style="margin-top:10px">${inp('d.c1','لون الخلفية (يمين)',p.d.c1,'color')}${inp('d.c2','لون الخلفية (يسار)',p.d.c2,'color')}${inp('d.accent','لون الإطار',p.d.accent,'color')}${inp('d.text','لون النص',p.d.text,'color')}
+${inp('d.height','ارتفاع الشريط',p.d.height,'number','min="50" max="200"')}${inp('d.font','حجم الخط',p.d.font,'number','min="14" max="70"')}${inp('d.border','سمك الإطار',p.d.border,'number','min="0" max="10"')}${inp('d.radius','استدارة الزوايا',p.d.radius,'number','min="0" max="50"')}
+${sel('d.clock','الساعة',p.d.clock,[['right','يمين'],['left','يسار'],['none','مخفية']])}${sel('d.screen','خلفية الملف',p.d.screen,[['transparent','شفافة (OBS)'],['green','خضراء (كروما)']])}${ck('d.showBadge','إظهار الكلمة فوق الشريط',p.d.showBadge)}${ck('d.glow','توهج حول الشريط',p.d.glow)}</div></section>
+<section><h2>الصورة بين الكلام</h2>${pic('img',p.img)}<p class="hint">لو مفيش صورة هنا، بتظهر الصورة العامة من الإعدادات.</p></section>
+<section><h2>متى يشتغل؟</h2><div class="grid">${sel('mode','الفترة',p.mode,[['always','دايمًا'],['range','من تاريخ لتاريخ']])}${p.mode==='range'?inp('from','من',p.from,'date')+inp('to','إلى',p.to,'date'):''}</div>
+<div class="row" style="margin-top:10px">${K.DAYS.map((d,i)=>`<label class="ck"><input type="checkbox" data-day="${i}" ${p.days.includes(i)?'checked':''}>${d}</label>`).join('')}</div></section>
+<section><h2>فترات خاصة</h2>${p.periods.length?`<div class="scroll"><table><tr><th>المناسبة</th><th>من</th><th>إلى</th><th>صورة</th><th></th></tr>${p.periods.map((s,i)=>`<tr><td><input aria-label="المناسبة" data-k="periods.${i}.name" value="${esc(s.name)}"></td><td><input type="date" aria-label="من" data-k="periods.${i}.from" value="${esc(s.from)}"></td><td><input type="date" aria-label="إلى" data-k="periods.${i}.to" value="${esc(s.to)}"></td><td>${pic('periods.'+i+'.img',s.img)}</td><td><button class="danger" data-act="delper" data-v="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}</table></div>`:''}
+<button data-act="addper">+ إضافة فترة</button><p class="hint">مثل نهضة أو صوم: اسمها وصورتها يظهروا تلقائيًا في أيامها.</p></section></div></div>`;
+    preview();
+  }else if(tab==='settings'){
+    const G=S.G;
+    m.innerHTML=`<section><h2>بيانات الكنيسة</h2><div class="grid">${inp('G.church','الاسم الكامل',G.church)}${inp('G.short','الاسم المختصر',G.short)}</div></section>
+<section><h2>إعدادات عامة</h2><div class="grid">${inp('G.speed','السرعة الافتراضية',G.speed,'number')}${inp('G.sep','الفاصل الافتراضي',G.sep)}</div><p class="hint">تستخدم لما خانة البرنامج تكون فاضية.</p><h2 style="margin-top:12px">الصورة العامة (مثلًا أيقونة مارمينا)</h2>${pic('G.img',G.img)}</section>
+<section><h2>نسخة احتياطية</h2><div class="row"><button data-act="backup">تنزيل نسخة</button><label class="filebtn">استرجاع نسخة<input type="file" accept=".json" data-restore></label><button class="danger" data-act="reset" id="reset">الرجوع للإعدادات الأصلية</button></div><p class="hint">التعديلات بتتحفظ في المتصفح ده بس. علشان تنقلها لجهاز تاني نزّل نسخة واسترجعها هناك.</p></section>
+<section><h2>إضافة الشريط في OBS</h2><ol><li>حمّل ملف الشريط من صفحة البرامج.</li><li>في OBS اضغط + ثم Browser.</li><li>علّم على Local file واختار الملف.</li><li>اكتب Width = 1920 و Height = 160.</li><li>اسحب المصدر لأسفل الشاشة.</li></ol><p class="hint">بعد أي تعديل هنا حمّل الملف من جديد. التاريخ والساعة والمناسبة بيتغيروا لوحدهم.</p></section>`;
+  }else{
+    const y=new Date().getFullYear(),mv=[];
+    [y,y+1].forEach(yy=>[[-69,'صوم يونان'],[-55,'بداية الصوم الكبير'],[-7,'أحد الشعانين'],[0,'عيد القيامة المجيد'],[39,'عيد الصعود'],[49,'عيد العنصرة']].forEach(o=>{const d=K.add(K.easter(yy),o[0]);if(K.num(d)>=K.num(new Date())&&mv.length<6)mv.push([o[1],d])}));
+    m.innerHTML=`<section><h2>الأعياد الثابتة</h2><div class="scroll"><table><tr><th>العيد</th><th>التقويم</th><th>اليوم</th><th>الشهر</th><th>صورة</th><th></th></tr>${S.feasts.map((f,i)=>`<tr><td><input aria-label="العيد" data-k="feasts.${i}.name" value="${esc(f.name)}"></td><td>${sel('feasts.'+i+'.cal','',f.cal,[['c','قبطي'],['g','ميلادي']])}</td><td><input type="number" aria-label="اليوم" min="1" max="31" data-k="feasts.${i}.d" value="${f.d}" style="width:64px"></td><td>${sel('feasts.'+i+'.m','',f.m,(f.cal==='c'?K.CM:K.GM).map((n,j)=>[j,n]))}</td><td>${pic('feasts.'+i+'.img',f.img)}</td><td><button class="danger" data-act="delfeast" data-v="${i}" aria-label="حذف">✕</button></td></tr>`).join('')}</table></div><button data-act="addfeast">+ إضافة عيد</button></section>
+<section><h2>المناسبات المتغيرة القادمة</h2><table style="min-width:0">${mv.map(x=>`<tr><td>${x[0]}</td><td>${K.fG(x[1])}</td><td>${K.fC(x[1])}</td></tr>`).join('')}</table><p class="hint">بتتحسب تلقائيًا كل سنة من ميعاد عيد القيامة.</p></section>`;
+  }
+}
+function preview(){
+  const fr=$('#fr');if(!fr)return;
+  const p=P(),h=(+p.d.height||78)+Math.round((+p.d.font||28)*.9)+22,sc=$('#screen'),s=sc.clientWidth/1280;
+  fr.style.height=h+'px';fr.style.transform=`scale(${s})`;sc.style.height=h*s+'px';
+  fr.srcdoc=tickerHTML(p);
+}
+function set(path,v){
+  const root=path.startsWith('G.')||path.startsWith('feasts.')?S:P();
+  const ks=path.split('.'),last=ks.pop(),o=ks.reduce((a,k)=>a[k],root);
+  o[last]=(typeof o[last]==='number'&&v!=='')?+v:v;
+}
+addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.k){set(t.dataset.k,t.type==='checkbox'?t.checked:t.value);if(t.dataset.k==='G.church')$('#hname').textContent=t.value;save()}
+  else if(t.dataset.day!==undefined){const p=P(),d=+t.dataset.day;p.days=t.checked?[...p.days,d]:p.days.filter(x=>x!==d);save()}
+});
+addEventListener('change',e=>{
+  const t=e.target,k=t.dataset.k;
+  if(k&&(k==='mode'||k==='name'||/^feasts\.\d+\.cal$/.test(k)))render();
+  if(t.dataset.day!==undefined)render();
+  if(t.dataset.img&&t.files[0]){
+    const path=t.dataset.img,url=URL.createObjectURL(t.files[0]),img=new Image();
+    img.onload=()=>{const c=document.createElement('canvas'),n=160,m=Math.min(img.width,img.height);c.width=c.height=n;
+      c.getContext('2d').drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,n,n);set(path,c.toDataURL('image/png'));URL.revokeObjectURL(url);save();render()};
+    img.onerror=()=>toast('الملف ده مش صورة مدعومة. جرّب JPG أو PNG.');
+    img.src=url;
+  }
+  if(t.dataset.restore!==undefined&&t.files[0])t.files[0].text().then(x=>{
+    const d=JSON.parse(x);if(!d.G||!Array.isArray(d.programs)||!d.programs.length||!Array.isArray(d.feasts))throw 0;
+    S=d;cur=S.programs[0].id;save();render();toast('تم استرجاع النسخة')}).catch(()=>toast('الملف ده مش نسخة احتياطية صحيحة.'));
+});
+const dlP=window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(undefined);
+async function download(filename,data){
+  const d=await dlP;
+  if(d===null){toast('التحميل مش متاح هنا. افتح الصفحة من حسابك على claude.ai.');return false}
+  if(d){try{await d.save({filename,data});return true}catch(e){toast(e.code==='declined'?'اتلغى التحميل':'التحميل ما تمّش، جرّب تاني.');return false}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return true;
+}
+const fname=p=>(p.name.replace(/[^\p{L}\p{M}\p{N} _-]/gu,'').trim()||'ticker')+'.html';
+let armed=false;
+addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,v=b.dataset.v,p=P();
+  if(a==='tab'){tab=v;render();return}
+  if(a==='open'){cur=v;render();return}
+  if(a==='dl'){if(await download(fname(p),tickerHTML(p)))toast('تم تحميل '+p.name);return}
+  if(a==='dlall'){for(const x of S.programs){if(!await download(fname(x),tickerHTML(x)))break}return}
+  if(a==='backup'){download('mina-backup.json',JSON.stringify(S));return}
+  if(a==='add'){const n=prog({});S.programs.push(n);cur=n.id}
+  else if(a==='dup'){const n=prog(Object.assign(JSON.parse(JSON.stringify(p)),{id:'p'+Date.now(),name:p.name+' نسخة'}));S.programs.push(n);cur=n.id}
+  else if(a==='del'){if(S.programs.length<2){toast('لازم يفضل برنامج واحد على الأقل');return}
+    if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط تاني للحذف';return}
+    S.programs=S.programs.filter(x=>x.id!==p.id);cur=S.programs[0].id}
+  else if(a==='theme'){const t=THEMES[v];Object.assign(p.d,{c1:t[1],c2:t[2],accent:t[3],text:t[4]})}
+  else if(a==='noimg')set(v,'');
+  else if(a==='addper')p.periods.push({name:'',from:'',to:'',img:''});
+  else if(a==='delper')p.periods.splice(+v,1);
+  else if(a==='addfeast')S.feasts.push(F('c',0,1,'عيد جديد'));
+  else if(a==='delfeast')S.feasts.splice(+v,1);
+  else if(a==='reset'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='اضغط تاني للتأكيد (هيمسح تعديلاتك)';return}S=DEF();cur=S.programs[0].id}
+  save();render();
+});
+function today(){const d=new Date();$('#today').innerHTML=`<b>${K.DAYS[d.getDay()]} ${K.fC(d)}</b>${K.fG(d)}`}
+today();setInterval(today,60000);
+addEventListener('resize',preview);
+render();
+</script>
+</body>
+</html>
