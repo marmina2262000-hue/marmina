@@ -105,6 +105,7 @@ function ticker(C,K){
     const per=inPeriod(K.iso(ref)), c=K.coptic(ref);
     const fx=C.feasts.find(f=>f.cal==='c'?(f.m===c.m&&f.d===c.d):(f.m===ref.getMonth()&&f.d===ref.getDate()));
     let main=P.custom.trim();
+    if(!main&&P.dayText&&P.dayText[ref.getDay()])main=P.dayText[ref.getDay()].trim();
     if(!main){
       main=(P.prefix?P.prefix+' ':'')+(P.ampm?(pm?'عشية ':'باكر '):'')+K.DAYS[ref.getDay()];
     }
@@ -188,19 +189,23 @@ const THEMES=[
  ['قيامة','#fbf3df','#f1e2b8','#9b1c22','#2b1608'],
  ['بصخة','#161616','#000000','#9a9a9a','#f2f2f2'],
  ['زيتوني','#0f3a22','#06190e','#d8c16a','#eefaf0']];
-const design=t=>({c1:t[1],c2:t[2],accent:t[3],text:t[4],height:78,font:28,border:3,radius:12,clock:'right',showBadge:true,glow:true,screen:'transparent'});
-const prog=(o)=>Object.assign({id:Date.now()+Math.random().toString(36).slice(2,7),name:'برنامج جديد',badge:'مباشر',prefix:'',custom:'',churchMode:'full',speed:85,sep:'✠',img:'',ampm:false,vespersNext:true,coptic:true,greg:true,feast:true,season:true,fixedC:'',fixedG:'',days:[0,1,2,3,4,5,6],mode:'always',from:'',to:'',periods:[],d:design(THEMES[0])},o);
+const design=t=>({c1:t[1],c2:t[2],accent:t[3],text:t[4],height:78,font:28,border:3,radius:12,clock:'left',showBadge:true,glow:true,screen:'transparent'});
+const prog=(o)=>Object.assign({id:Date.now()+Math.random().toString(36).slice(2,7),name:'برنامج جديد',badge:'مباشر',prefix:'',custom:'',churchMode:'full',speed:85,sep:'✠',img:'',ampm:false,vespersNext:true,coptic:true,greg:true,feast:true,season:true,fixedC:'',fixedG:'',dayText:{},days:[0,1,2,3,4,5,6],mode:'always',from:'',to:'',periods:[],d:design(THEMES[0])},o);
 const F=(cal,m,d,name)=>({cal,m,d,name,img:''});
 const DEF=()=>({
  G:{church:'كنيسة الشهيد العظيم مارمينا العجايبي بالنخيلة',short:'مارمينا بالنخيلة',speed:85,sep:'✠',img:''},
  programs:[
   prog({id:'qodas',name:'القداس الإلهي',badge:'قداس',prefix:'قداس'}),
   prog({id:'bokhour',name:'رفع بخور',badge:'رفع بخور',prefix:'رفع بخور',ampm:true,d:design(THEMES[1])}),
+  prog({id:'meetings',name:'الاجتماعات',badge:'اجتماع',days:[0,4],dayText:{0:'الاجتماع العام',4:'اجتماع الشباب'},d:design(THEMES[5])}),
   prog({id:'eid',name:'عيد مارمينا',badge:'عيد',custom:'احتفالات عيد الشهيد العظيم مارمينا العجايبي',d:design(THEMES[0])})],
  feasts:[F('c',2,15,'عيد استشهاد مارمينا العجايبي'),F('c',9,15,'تذكار تكريس كنيسة مارمينا بمريوط'),F('g',0,7,'عيد الميلاد المجيد'),F('c',4,11,'عيد الغطاس المجيد'),F('c',5,8,'عيد دخول السيد المسيح الهيكل'),F('c',6,29,'عيد البشارة المجيد'),F('c',8,24,'عيد دخول السيد المسيح أرض مصر'),F('c',10,5,'عيد الرسل'),F('c',11,13,'عيد التجلي المجيد'),F('c',11,16,'عيد صعود جسد العذراء'),F('c',0,1,'عيد النيروز'),F('c',0,17,'عيد الصليب المجيد')]
 });
 let S=DEF(),saved=true;
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.programs&&x.programs.length)S=x}catch(e){}
+if(!S.v2){S.v2=1;S.programs.forEach(p=>{p.d.clock='left'})}
+if(!S.v3){S.v3=1;S.programs.forEach(p=>{p.dayText=p.dayText||{}});
+  if(!S.programs.some(p=>p.id==='meetings'))S.programs.splice(2,0,prog({id:'meetings',name:'الاجتماعات',badge:'اجتماع',days:[0,4],dayText:{0:'الاجتماع العام',4:'اجتماع الشباب'},d:design(THEMES[5])}))}
 let tab='programs',cur=S.programs[0].id;
 const P=()=>S.programs.find(p=>p.id===cur)||S.programs[0];
 const $=s=>document.querySelector(s);
@@ -229,6 +234,7 @@ function render(){
 <section><h2>النص</h2><div class="grid">${inp('name','اسم البرنامج',p.name)}${inp('prefix','البادئة',p.prefix,'text','placeholder="قداس"')}${inp('badge','الكلمة فوق الشريط',p.badge)}
 ${sel('churchMode','اسم الكنيسة',p.churchMode,[['full','الاسم الكامل'],['short','الاسم المختصر'],['none','لا يظهر']])}</div>
 <label style="margin-top:10px">نص مخصص (يحل محل البادئة واسم اليوم)<textarea data-k="custom" rows="2">${esc(p.custom)}</textarea></label>
+<h2 style="margin-top:12px;font-size:14px">نص مختلف لكل يوم (اختياري)</h2><div class="grid">${K.DAYS.map((d,i)=>inp('dayText.'+i,d,(p.dayText||{})[i]||'','text','placeholder="مثال: الاجتماع العام"')).join('')}</div><p class="hint">اكتب اسم الاجتماع في اليوم المطلوب، واختار نفس اليوم من "متى يشتغل؟" تحت. الأيام الفاضية بتستخدم الكلام العادي.</p>
 <div class="grid" style="margin-top:10px">${ck('coptic','التاريخ القبطي',p.coptic)}${ck('greg','التاريخ الميلادي',p.greg)}${ck('feast','أسماء الأعياد',p.feast)}${ck('season','الأصوام والمناسبات',p.season)}${ck('ampm','باكر / عشية',p.ampm)}${ck('vespersNext','العشية باسم اليوم التالي',p.vespersNext)}</div>
 <div class="grid" style="margin-top:10px">${inp('fixedC','تاريخ قبطي ثابت (اختياري)',p.fixedC)}${inp('fixedG','تاريخ ميلادي ثابت (اختياري)',p.fixedG)}${inp('speed','السرعة',p.speed,'number','min="20" max="400"')}${inp('sep','الفاصل',p.sep)}</div></section>
 <section><h2>الشكل</h2><div class="row">${THEMES.map((t,i)=>`<button data-act="theme" data-v="${i}" style="background:${t[1]};color:${t[4]};border:2px solid ${t[3]}">${t[0]}</button>`).join('')}</div>
